@@ -56,6 +56,7 @@
 #include "r_data/colormaps.h"
 #include "render/opengl/r_glxbrz.h"
 #include "c7_shade.h"
+#include "r_xbrz.h"
 
 #include <SDL.h>
 
@@ -2519,6 +2520,8 @@ void R_GLLiveRenderScene()
 		return;
 	if(players[ConsolePlayer].camera == NULL)
 		players[ConsolePlayer].camera = players[ConsolePlayer].mo;
+
+	R_XBRZNoteWorld(); // the game, not a screen, for C7FilterScreens (#73)
 
 	map->ClearVisibility();
 

@@ -13,6 +13,7 @@
 #include "r_data/r_translate.h"
 #include "textures/textures.h"
 #include "templates.h"
+#include "r_xbrz.h"
 
 int	    pa=MENU_CENTER,px,py;
 
@@ -394,6 +395,8 @@ void VWB_DrawGraphic(FTexture *tex, int ix, int iy, MenuOffset menu, FRemapTable
 
 void CA_CacheScreen(FTexture* tex, bool noaspect)
 {
+	R_XBRZNoteScreen(); // a screen, not the game, for C7FilterScreens (#73)
+
 	// Every full-screen page in the game arrives here -- title, credits, high
 	// scores, the status report, the sign-on plate -- and every one of them is
 	// 320x200 art blown up to fill a modern window, which makes this the one

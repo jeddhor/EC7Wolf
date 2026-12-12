@@ -234,9 +234,10 @@ for weapon in ('C7M16', 'C7PlasmaRifle'):
 SOLRAC = 214
 fixture({14: SOLRAC})
 actors = work / 'mine-blast.actors'
-# The mine goes under the Solrac, which wakes to the shots and stands its
-# ground; the mine arms as soon as its owner is far enough off.
-text, rows = run('mine-blast', ('--capture-health', '100000', '--capture-mine-at', '14', '10', '1',
+# The mine goes two tiles in front of the Solrac, which wakes to the shots and
+# walks at the player (Solrac does not back off; #69), onto the mine. The mine
+# arms as soon as its owner is far enough off.
+text, rows = run('mine-blast', ('--capture-health', '100000', '--capture-mine-at', '12', '10', '1',
                                 '--capture-hold-button', 'attack', '20', '4',
                                 '--capture-actors', str(actors)), 400, skill='4')
 health = []
@@ -271,5 +272,34 @@ for fix in (0, 1):
     else:
         check('original map errors rule: classic' in text and tile_y == 2,
               'by default the floor 17 pushwall stops a tile short, as in DOS', show(rows, 'x', 'y')[-2:])
+
+# --- #60: three more original map errors, classic and fixed --------------------
+# Each is walked in the direction the fix opens. In DOS (and classic) the way is
+# shut: a wall where the perimeter door belongs on floor 19, a crate stack
+# standing in the corridor on floor 21, and a pushwall on floor 27 that can only
+# be pushed from a door the player has no way to reach.
+for fix in (0, 1):
+    cfg = 'C7MapFixes = %d;\n' % fix
+    # Floor 19: from the perimeter at (25,62) north into the doorway at (25,61).
+    _, rows = run('floor19-%d' % fix, ('--capture-use', '10', '2', '--capture-forward', '60', '120'),
+                  200, cfg, place=('25.5', '62.5'), level='MAP19', angle='90')
+    tile_y = rows[-1]['y'] // 64
+    check(tile_y == (61 if fix else 62),
+          'floor 19: the perimeter door at (25,61) %s' % ('opens' if fix else 'is a wall, as in DOS'),
+          show(rows, 'x', 'y')[-2:])
+    # Floor 21: east along row 34 through the stray crate at (48,34).
+    _, rows = run('floor21-%d' % fix, ('--capture-forward', '10', '120'),
+                  160, cfg, place=('47.5', '34.5'), level='MAP21', angle='0')
+    tile_x = rows[-1]['x'] // 64
+    check((tile_x >= 49) if fix else (tile_x == 47),
+          'floor 21: the crate at (48,34) %s' % ('is gone' if fix else 'blocks the corridor, as in DOS'),
+          show(rows, 'x', 'y')[-2:])
+    # Floor 27: south from the corridor at (57,59) toward the perimeter door.
+    _, rows = run('floor27-%d' % fix, ('--capture-use', '10', '2', '--capture-forward', '20', '120'),
+                  160, cfg, place=('57.5', '59.5'), level='MAP27', angle='270')
+    tile_y = rows[-1]['y'] // 64
+    check(tile_y == (60 if fix else 59),
+          'floor 27: the way to the door at (57,61) %s' % ('is open' if fix else 'is shut, as in DOS'),
+          show(rows, 'x', 'y')[-2:])
 
 sys.exit(1 if failed else 0)

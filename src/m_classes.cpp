@@ -15,6 +15,7 @@
 #include "v_palette.h"
 #include "colormatcher.h"
 #include "wl_iwad.h"
+#include "r_xbrz.h"
 
 bool 			Menu::close = false;
 FTexture		*Menu::cursor = NULL;
@@ -872,6 +873,8 @@ void Menu::drawMenu() const
 
 void Menu::draw() const
 {
+	R_XBRZNoteScreen(); // a screen, not the game, for C7FilterScreens (#73)
+
 	// Corridor 7 replaces the whole presentation: splash art on the left, the
 	// menu in the cleared space on the right. The skin can decline (missing
 	// font or art), in which case the stock presentation below still runs.

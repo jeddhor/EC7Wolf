@@ -160,7 +160,13 @@ require(r'ACTION_FUNCTION\(A_C7AdrenalineBoost\).*?pawn->maxhealth\s*=\s*MIN<int
 require(r"ConsumeC7AlienCharge\(self,\s*33,\s*4\)", (ROOT / "src/wl_agent.cpp").read_text(), "plasma 33/4 charge model")
 require(r"clearance\[4\]\s*=\s*\{\s*10,\s*75,\s*100,\s*100\s*\}", LNSPEC, "rank clearance quotas")
 require(r'trigger\s+63\s*\{.*?Exit_Normal.*?arg0\s*=\s*1', XLAT, "normal elevators pass their mode in argument zero")
-require(r'actor\s+C7ExitVortex\s*:\s*CustomInventory.*?Exit_Normal', MONSTERS, "vortex pickup executes its floor exit action")
+require(r'actor\s+C7EndVortex\s*:\s*C7Monster.*?A_C7VortexTouch.*?Death:.*?A_C7VortexVictory', MONSTERS,
+        "the vortex is a shootable object: touching it ends the floor, destroying it ends the game (#61)")
+require(r'\{268,\s*C7EndVortex,', XLAT, "plane-1 268 places the shootable vortex")
+require(r'actor\s+C7ExitVortex\s*:\s*CustomInventory.*?Exit_Normal', MONSTERS,
+        "the old pickup vortex stays defined so earlier saves on floors 30 and 40 load")
+require(r'ACTION_FUNCTION\(A_C7VortexTouch\).*?LookupFunction\("Exit_Normal"\)', WL_AGENT,
+        "touching a live vortex takes the floor exit")
 require(r'args\[0\]\s*==\s*1\s*&&\s*!levelInfo->BonusLevel\s*&&\s*gamestate\.killtotal', LNSPEC, "clearance applies only to campaign elevators")
 require(r'MAX<unsigned int>\(1,\s*gamestate\.difficulty->SpawnFilter\)-1', LNSPEC,
         "one-based spawn filters must be converted to the zero-based clearance table")
@@ -454,7 +460,7 @@ require(r'c7/apparition\s+\{\s+C7DS0046', SNDINFO,
         "the red-skull apparition uses the released ominous sound")
 require(r'c7/vortex/ambient\s+\{\s+C7DS0065', SNDINFO,
         "the exit vortex uses its released ambient sound")
-require(r'actor\s+C7ExitVortex.*?C738\s+A\s+0\s+A_C7VortexSound.*?'
+require(r'actor\s+C7EndVortex.*?C738\s+A\s+0\s+A_C7VortexSound.*?'
         r'C738\s+A\s+5.*?C739\s+A\s+5.*?C740\s+A\s+5.*?C741\s+A\s+5',
         MONSTERS, "the exit vortex preserves its released four-frame loop")
 require(r'ACTION_FUNCTION\(A_C7VortexSound\).*?!SD_AnySoundPlaying\(\).*?'
@@ -513,9 +519,12 @@ require(r'ACTION_FUNCTION\(A_C7MineBlast\).*?pr_c7mine\(\)\s*\*\s*2\s*\+\s*100.*
         r'tx\s*>\s*mx\s*\+\s*3.*?owner\s*!=\s*pawn\)\s*\?\s*owner\s*:\s*self',
         WL_AGENT, "a mine's blast rolls 100..610, halves per tile, hits its trigger again and spares no player")
 require(r'self->c7MineTrigger\s*=\s*check;', WL_AGENT, "a mine remembers what set it off")
+require(r'ACTION_FUNCTION\(A_C7PlasmaSplash\).*?pr_c7plasma\(\)\s*\+\s*25.*?victim == shooter.*?'
+        r'dx < -2 \|\| dx >= 2 \|\| dy < -2 \|\| dy >= 2.*?damage >> \(abs\(dx\) \+ abs\(dy\)\)',
+        WL_AGENT, "a plasma bolt rolls 25..280, halves per tile over the original's 4x4 and spares its shooter (#71)")
 require(r'actor\s+C7PlasmaBolt.*?speed\s+30.*?deathsound\s+"c7/teleport"'
         r'.*?Spawn:.*?C706\s+A\s+2\s+bright\s+loop.*?Death:.*?'
-        r'C707\s+A\s+4\s+bright\s+A_Explode.*?C708\s+A\s+4\s+bright.*?'
+        r'C707\s+A\s+4\s+bright\s+A_C7PlasmaSplash.*?C708\s+A\s+4\s+bright.*?'
         r'C709\s+A\s+4\s+bright',
         PLAYER, "plasma rifle uses the C706 blue bolt and C707-C709 impact sequence")
 plasma_bolt = re.search(r'actor\s+C7PlasmaBolt(.*?)(?=\nactor\s+|\Z)', PLAYER, re.DOTALL)
@@ -760,7 +769,14 @@ require(r"29,\s*18,\s*20,\s*9,\s*2,\s*14,\s*7,\s*8", WL_PLAY, "released music se
 require(r'^\s*\{300,\s*C7Semaj,', XLAT, "object 300 Semaj mapping")
 require(r'"AILOA1".*?"AILOA8"', CO7MAP, "Ailoprobe directional sprite set")
 require(r'"EITKA1".*?"EITKA8"', CO7MAP, "Eitak directional sprite set")
-require(r"actor\s+C7Semaj\s*:.*?A_MeleeAttack", MONSTERS, "Semaj melee-only attack")
+require(r"actor\s+C7Semaj\s*:.*?meleerange\s+74.*?Melee:.*?A_C7SemajBite", MONSTERS,
+        "Semaj bites only from beside the player, and the bite cannot miss (#63)")
+require(r"actor\s+C7Solrac\s*:.*?painchance\s+0", MONSTERS, "Solrac takes no pain (#62)")
+# A save names an actor's frame by its index in the class: removing a frame
+# moves every one after it and old saves crash (a dead Solrac did). Solrac's
+# unreachable Pain frame stays.
+require(r"actor\s+C7Solrac\s*:[^}]*?Pain:\s*(?://[^\n]*\n\s*)*C645\s+A\s+5\s+goto\s+See", MONSTERS,
+        "Solrac keeps its never-entered Pain frame so saved frame indices do not move")
 # GitHub #26: alien gunfire is T_Shoot with Wolf3D's damage, and the bosses
 # that the port gave projectiles to are hitscan in the released tables.
 forbid(r'A_WolfAttack\([^)]*,\s*1\.0,\s*\d+', MONSTERS, "estimated alien damage caps")
@@ -775,7 +791,7 @@ forbid(r'(?:Missile|NaturalAttack|EniramAttack|TymokAttack|SolracAttack|FinalAtt
        MONSTERS, "an alien shot on the first frame of its attack")
 require(r'actor\s+C7Nerraw.*?(?:C580\s+A\s+1\s+bright\s+A_WolfAttack[^\n]*\s*){5}', MONSTERS,
         "Nerraw shoots on each of five frames (T_Shoot is its think)")
-require(r'actor\s+C7Semaj.*?(?:C566\s+A\s+1\s+A_MeleeAttack\(random\(0,\s*15\),\s*1\.0\)\s*){5}', MONSTERS,
+require(r'actor\s+C7Semaj.*?(?:C566\s+A\s+1\s+A_C7SemajBite\s*){5}', MONSTERS,
         "Semaj bites on each of five frames")
 require(r'actor\s+C7Ttocs.*?C392\s+A\s+3\s+A_FaceTarget\s+C393\s+A\s+10\s+bright\s+A_WolfAttack.*?A_Jump\(37,\s*"SecondShot"\).*?SecondShot:.*?A_WolfAttack',
         MONSTERS, "Ttocs shoots on its first frame with a 1-in-7 second shot")
@@ -903,10 +919,13 @@ require(r'Corridor7IsLaserBarrierActor\(check\).*?DamageC7LaserBarrier', WL_AGEN
 # Thrust, which only runs while an input is moving the player, so the movement
 # path cannot be the whole story: a player who stepped in and stopped took one
 # zap and then nothing, and one warped in took none at all. Both paths funnel
-# through DamageC7LaserBarrier so its cooldown still sets the rate.
+# through DamageC7LaserBarrier so its cooldown still sets the rate. The beam is
+# the player's own tile (2f28:06d3), not body overlap, and a zap is noise (#68).
 require(r'void C7TouchLaserBarriers.*?Corridor7IsLaserBarrierActor\(check\).*?'
-		r'check->radius \+ pawn->radius.*?DamageC7LaserBarrier\(pawn\)', WL_AGENT,
-		"the beam barrier retests overlap independently of movement")
+		r'\(pawn->x >> FRACBITS\) == \(check->x >> FRACBITS\).*?DamageC7LaserBarrier\(pawn\)', WL_AGENT,
+		"the beam barrier retests the player's tile independently of movement")
+require(r'static void DamageC7LaserBarrier.*?madenoise = true;', WL_AGENT,
+		"a laser zap is as loud as a gunshot")
 require(r'C7TouchLaserBarriers\(this\);', PLAYERPAWN,
 		"the player tests for beam-barrier contact every tic, not only when moving")
 # Starting a new mission discards the one in progress, so the released game asks
@@ -1032,8 +1051,11 @@ require(r'QUICKSAVE_FILE = "quicksav\.ecs".*?if\(index >= 0 && c7_confirm_quicks
         LOADSAVE, "F8 has its own quicksave slot and asks only when the option says so")
 
 GAMEMAP_PLANES_SRC = (ROOT / "src/gamemap_planes.cpp").read_text()
-require(r'static void Corridor7FixMapErrors.*?!gamestate\.c7MapFixes.*?"MAP17".*?tiles\[4\*64\+13\] == 34.*?tiles\[4\*64\+13\] = 259;',
+require(r'static bool Corridor7MapFixesApply\(\).*?gamestate\.c7MapFixes.*?static void Corridor7FixMapErrors.*?'
+        r'!Corridor7MapFixesApply\(\).*?"MAP17".*?tiles\[4\*64\+13\] == 34.*?tiles\[4\*64\+13\] = 259;',
         GAMEMAP_PLANES_SRC, "floor 17's secret is opened only under the optional map-fix rule")
+require(r'"MAP19".*?C7CELL\(25,61\) = 251;.*?"MAP21".*?C7CELL\(48,34\) = 260;.*?"MAP27".*?C7CELL\(57,60\) = 261;',
+        GAMEMAP_PLANES_SRC, "the floor 19, 21 and 27 map errors are fixed under the same rule (#60)")
 require(r'TryUseC7HealthChamber.*?panel->corridor7WallID != 35\)\s*return false;.*?else\s*door = panel;',
         PLAYERPAWN, "a health chamber without an aperture door still works")
 require(r'Renderer->DrawViewOverlay\(BasicOverhead\);', WL_PLAY,

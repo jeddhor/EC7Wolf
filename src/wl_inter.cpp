@@ -20,6 +20,7 @@
 #include "g_mapinfo.h"
 #include "wl_iwad.h"
 #include "colormatcher.h"
+#include "r_xbrz.h"
 
 LRstruct LevelRatios;
 
@@ -626,6 +627,7 @@ static void C7DrawPlate(FTexture *tex, int x, int y)
 // the loading screen while the plate in front of it was smooth.
 static void C7DrawTiledBackdrop(FTexture *tex)
 {
+	R_XBRZNoteScreen(); // a screen, not the game, for C7FilterScreens (#73)
 	if(tex == NULL)
 		return;
 

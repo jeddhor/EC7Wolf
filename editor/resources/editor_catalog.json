@@ -6958,33 +6958,6 @@
       ]
     },
     {
-      "actor": "C7ExitVortex",
-      "aliases": [
-        "exit",
-        "end",
-        "vortex"
-      ],
-      "blocking": false,
-      "category": "objects",
-      "description": "Completes the floor.",
-      "evidence": "xlat/corridor7.txt things 268; actor C7ExitVortex",
-      "grade": "A",
-      "key": "thing.c7exitvortex",
-      "minskill": 0,
-      "name": "Exit Vortex",
-      "placement": "floor",
-      "plane": 1,
-      "rank": 268,
-      "safe_for_new_maps": true,
-      "sprite": 738,
-      "subcategory": "pickup",
-      "test_vector": "thing-268",
-      "value": 268,
-      "values": [
-        268
-      ]
-    },
-    {
       "actor": "C7Shotgun",
       "aliases": [
         "shotgun",
@@ -9061,6 +9034,33 @@
         267
       ],
       "variant": "patrol"
+    },
+    {
+      "actor": "C7EndVortex",
+      "aliases": [
+        "exit",
+        "end",
+        "vortex"
+      ],
+      "blocking": true,
+      "category": "enemies",
+      "description": "Completes the floor when walked into; destroying it ends the game.",
+      "evidence": "xlat/corridor7.txt things 268; actor C7EndVortex",
+      "grade": "A",
+      "key": "thing.c7endvortex",
+      "minskill": 0,
+      "name": "Exit Vortex",
+      "placement": "floor",
+      "plane": 1,
+      "rank": 268,
+      "safe_for_new_maps": true,
+      "sprite": 738,
+      "subcategory": "boss",
+      "test_vector": "thing-268",
+      "value": 268,
+      "values": [
+        268
+      ]
     },
     {
       "actor": "C7Ttocs",
@@ -12470,6 +12470,7 @@
   "schema": 1,
   "unresolved": [
     "actor C7AmmoClip (item) has no xlat entry that places it",
+    "actor C7ExitVortex (item) has no xlat entry that places it",
     "actor C7MedicPack (item) has no xlat entry that places it",
     "actor C7ScoreBonus (item) has no xlat entry that places it",
     "actor C7Static001 (item) has no xlat entry that places it",

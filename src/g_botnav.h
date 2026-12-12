@@ -214,10 +214,11 @@ struct SearchOptions
 	// Keep clear of transporters entirely -- the pads and the ring of cells
 	// around them. Set for a short while after using one.
 	//
-	// The ring is the part that matters. A relative teleport lands a body a
-	// tile short of the nominal destination, which on MAP56 is directly beside
-	// the pad that sends it back; the trigger then fires as soon as the body
-	// moves within one step of that pad's edge. Avoiding only the pad cell
+	// The ring is the part that matters. A relative teleport used to land a
+	// body a tile short of the nominal destination (transporters now land on
+	// the pad itself, GitHub #65), which on MAP56 is directly beside the pad
+	// that sends it back; the trigger fires as soon as a body moves within one
+	// step of a pad's edge, so the ring is still the cells to keep out of. Avoiding only the pad cell
 	// leaves the bot standing next to the return trip, and it bounced between
 	// two pads every 38 tics -- freeze, three steps, back again.
 	//

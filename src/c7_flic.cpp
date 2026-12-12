@@ -28,6 +28,7 @@
 #include "filesys.h"
 #include "wl_main.h"
 #include "tarray.h"
+#include "r_xbrz.h"
 
 namespace
 {
@@ -565,6 +566,8 @@ bool C7Flic_Play(const char *name)
 	// a campaign's own ending and the game's look equally plausible.
 	Printf("Cinematic: playing %s from %s, %u frames at %u ms.\n",
 		name, from, flic.frames, flic.speedMs);
+
+	R_XBRZNoteScreen(); // a screen, not the game, for C7FilterScreens (#73)
 
 	TArray<BYTE> pixels(FLIC_PIXELS);
 	pixels.Resize(FLIC_PIXELS);

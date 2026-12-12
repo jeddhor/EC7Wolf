@@ -641,6 +641,9 @@ c7/monster/active/class13	{ C7DS0057 C7AL0057 C7PC0057 }
 c7/monster/active/class20	{ C7DS0068 C7AL0068 C7PC0068 }
 c7/monster/active/class21	{ C7DS0068 C7AL0068 C7PC0068 }
 c7/monster/active/class25	{ C7DS0021 C7AL0021 C7PC0021 }
+// FirstSighting's sound for Tenaj, Nerraw and Eitak (CORR7CD.EXE 1ef0:2043,
+// table cs:258f). The three share it, which is why it is named by sample.
+c7/monster/sight/54		{ C7DS0054 C7AL0054 C7PC0054 }
 c7/monster/attack/class25	{ C7DS0024 C7AL0024 C7PC0024 }
 c7/monster/cloak/materialize	{ C7DS0035 C7AL0035 C7PC0035 }
 c7/monster/cloak/fire		{ C7DS0036 C7AL0036 C7PC0036 }

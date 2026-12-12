@@ -619,6 +619,11 @@ static void DamageC7LaserBarrier(APlayerPawn *pawn)
 	}
 	c7LastLaserDamageTic[playerNumber] = gamestate.TimeCount;
 	PlaySoundLocActor("c7/electric/damage", pawn);
+	// The trap is an alarm as much as a wound: every zap sets madenoise, the
+	// same flag as gunfire (CORR7CD.EXE 2f28:06d3, `mov [b3d7],1`), so every
+	// alien in an area joined to the player's comes. On secret floor 2 that
+	// is the whole puzzle -- touch a beam and the Bandor room wakes (#68).
+	madenoise = true;
 	// Walking into it is the honest way to find one. The fact goes to whoever
 	// it happened to and to nobody else.
 	Perception::NoteHazardContact(pawn);
@@ -648,8 +653,12 @@ void C7TouchLaserBarriers(APlayerPawn *pawn)
 		if(check == pawn || !Corridor7IsLaserBarrierActor(check))
 			continue;
 
-		const fixed r = check->radius + pawn->radius;
-		if(abs(pawn->x - check->x) <= r && abs(pawn->y - check->y) <= r)
+		// The tile under the player, not the player's body: the original
+		// reads the plane-1 word at the player's own tile (2f28:06d3). A
+		// body-overlap test zapped the player from the next tile over, which
+		// on secret floor 2 is the safe path beside the beams (GitHub #68).
+		if((pawn->x >> FRACBITS) == (check->x >> FRACBITS) &&
+			(pawn->y >> FRACBITS) == (check->y >> FRACBITS))
 		{
 			DamageC7LaserBarrier(pawn);
 			return;
@@ -686,12 +695,8 @@ namespace
 	void OnOverlap(void *context, AActor *other)
 	{
 		MoveEffects *fx = (MoveEffects *)context;
-		// The laser barrier statics (map objects 28/84) never block movement:
-		// walking through the hidden beams zaps the player through the
-		// standard rank/armor damage path on a cooldown, exactly as the
-		// released game does.
-		if(fx->ob->player && Corridor7IsLaserBarrierActor(other))
-			DamageC7LaserBarrier(static_cast<APlayerPawn *>(fx->ob));
+		// The laser barrier statics (map objects 28/84) never block movement,
+		// and their zap is C7TouchLaserBarriers's, every tic, by tile.
 		other->Touch(fx->ob);
 	}
 }
@@ -1975,6 +1980,93 @@ ACTION_FUNCTION(A_C7AlienAlarm)
 	AActor *alertTarget = self->target;
 	P_AlertCorridor7MonstersNear(self, alertTarget ? alertTarget : self,
 		12*TILEGLOBAL);
+	return true;
+}
+
+// The vortex touched (CORR7CD.EXE 2163:093c, TryMove's actor pass): a live
+// vortex within a tile of a player's centre on both axes ends the floor
+// instead of blocking -- through Exit_Normal, so floor 40's turns into the
+// victory and the elevator's sound plays as it did when this was a pickup.
+// Only a live one: this is the Spawn loop's think, which a dying vortex has
+// left, and it is what a pickup could not promise (GitHub #61).
+ACTION_FUNCTION(A_C7VortexTouch)
+{
+	if(playstate != ex_stillplaying || self->health <= 0)
+		return false;
+	for(unsigned int i = 0;i < Session::ActiveSlotCount();++i)
+	{
+		if(!players[i].mo || players[i].health <= 0)
+			continue;
+		// The original's test runs on the position a move proposes, so it
+		// fires before the bodies meet. Here the body has already been stopped
+		// by the vortex's own collision -- radius 42 plus the player's 22, a
+		// tile exactly -- so the reach is a tile and an eighth: anything that
+		// close is a player walking into it.
+		AActor *mo = players[i].mo;
+		const fixed reach = TILEGLOBAL + TILEGLOBAL/8;
+		if(abs(mo->x - self->x) >= reach || abs(mo->y - self->y) >= reach)
+			continue;
+		PlaySoundLocActor("c7/teleport", self);
+		static const int exitArgs[5] = { 0, 0, 0, 0, 0 };
+		return Specials::LookupFunction("Exit_Normal")(NULL, exitArgs, MapTrigger::East, mo) != 0;
+	}
+	return false;
+}
+
+// The vortex destroyed: C745's think (2454:2497) sets playstate 6, the
+// victory, and GameLoop never asks which floor it was on (GitHub #61).
+ACTION_FUNCTION(A_C7VortexVictory)
+{
+	if(playstate != ex_stillplaying)
+		return false;
+	static const int exitArgs[5] = { 0, 0, 0, 0, 0 };
+	return Specials::LookupFunction("Exit_Victory")(NULL, exitArgs, MapTrigger::East, self) != 0;
+}
+
+// The player's plasma bolt going off (CORR7CD.EXE 2f28:266f; GitHub #71):
+// rnd + 25, 25..280, to whatever stands in each tile from two west/north of
+// the impact to one east/south of it -- the original's loop runs tile-2 up to,
+// not including, tile+2 -- halved for every tile of Manhattan distance. It
+// walks actorat from past the player's own slot, so the player who fired it
+// is never hurt. The port had used a one-tile A_Explode that also hit the
+// shooter: harder than the original next to the impact, nothing at all two
+// tiles out, and dangerous to use at close range.
+static FRandom pr_c7plasma("Corridor7PlasmaSplash");
+ACTION_FUNCTION(A_C7PlasmaSplash)
+{
+	const int damage = pr_c7plasma() + 25;
+	const int bx = self->x >> FRACBITS, by = self->y >> FRACBITS;
+	AActor *const shooter = self->target;
+
+	for(AActor::Iterator iter = AActor::GetIterator(); iter.Next();)
+	{
+		AActor *const victim = iter;
+		if(victim == self || victim == shooter || !(victim->flags & FL_SHOOTABLE) ||
+			victim->health <= 0)
+			continue;
+		const int dx = (victim->x >> FRACBITS) - bx, dy = (victim->y >> FRACBITS) - by;
+		if(dx < -2 || dx >= 2 || dy < -2 || dy >= 2)
+			continue;
+		const int amount = damage >> (abs(dx) + abs(dy));
+		if(amount > 0)
+			DamageActor(victim, shooter ? shooter : self, amount);
+	}
+	return true;
+}
+
+// Semaj's bite (CORR7CD.EXE 185b0, the think of frame 566; GitHub #63):
+// TakeDamage(US_RndT >> 4), 0..15, on every frame it is drawn. There is no
+// range, sight or accuracy test -- the bite only ever starts from beside the
+// player (T_Chase's adjacent case), and once it has started it cannot miss,
+// so stepping back during the wind-up does not save you. A_MeleeAttack's
+// range check is exactly what made every bite miss.
+static FRandom pr_c7semaj("Corridor7SemajBite");
+ACTION_FUNCTION(A_C7SemajBite)
+{
+	AActor *target = self->target;
+	if(!target || target->health <= 0 || !(target->flags & FL_SHOOTABLE))
+		return false;
+	DamageActor(target, self, pr_c7semaj() >> 4);
 	return true;
 }
 

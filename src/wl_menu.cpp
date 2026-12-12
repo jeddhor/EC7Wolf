@@ -43,6 +43,7 @@
 #include "wl_loadsave.h"
 #include "am_map.h"
 #include "r_artscale.h"
+#include "r_xbrz.h"
 
 #include <climits>
 
@@ -251,6 +252,7 @@ static void Corridor7ExitScreen()
 	FTexture *page = TexMan(TexMan.CheckForTexture("C7G0013", FTexture::TEX_Any));
 	if(page == NULL)
 		return;
+	R_XBRZNoteScreen(); // a screen, not the game, for C7FilterScreens (#73)
 
 	// Upscaled like the menu splash: this is 320x200 art shown across the whole
 	// window, so it is magnified more than anything else the game draws.
@@ -1116,6 +1118,16 @@ MENU_LISTENER(SetUpscaledAssets)
 }
 
 
+// GitHub #73: "Sharp" keeps the title, menus, intermission, score pages and
+// cinematics at their original pixels -- no xBRZ, and the pack's original
+// pictures rather than its upscales -- while the game itself stays filtered.
+MENU_LISTENER(SetFilterScreens)
+{
+	c7_filter_screens = which != 0;
+	C7Upscale::ScreensSettingChanged();
+	return true;
+}
+
 MENU_LISTENER(SetFOV)
 {
 	localDesiredFOV = kFOVValues[which];
@@ -1796,6 +1808,11 @@ void CreateMenus()
 		xbrzItem = new MultipleChoiceMenuItem(SetXBRZ, xbrzOptions, 7,
 			NearestOption(kXBRZValues, vid_xbrz));
 		AddLabeled(advancedGraphics, xbrzItem, "xBRZ Smoothing");
+		// Last in the section because it qualifies both rows above it: where
+		// the upscaled art and xBRZ apply, not whether they do.
+		static const char *filterScreensOptions[] = { "Sharp", "Filtered" };
+		AddLabeled(advancedGraphics, new MultipleChoiceMenuItem(SetFilterScreens,
+			filterScreensOptions, 2, c7_filter_screens ? 1 : 0), "Menus & Screens");
 
 		// OpenGL only: both of these live in the world shader and the world
 		// framebuffer, neither of which the software raycaster has.

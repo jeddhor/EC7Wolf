@@ -22,6 +22,16 @@ extern const int XBRZ_MAX_FACTOR;
 // vid_xbrz == 1 asks for the automatic factor; see R_XBRZAutoFactor.
 int R_XBRZFactor(int srcW, int srcH, int dstW, int dstH);
 
+// What is on screen, for c7_filter_screens (GitHub #73). A rendered 3D view
+// marks the frame as the game; a full-screen picture (title, menu, score and
+// intermission pages, cinematics) marks it as a screen. The state is sticky
+// rather than per-frame because a screen is often presented many times from
+// one draw -- a fade, a wait for a key -- and every one of those presents has
+// to make the same decision or the picture would flicker between sharp and
+// filtered. With the setting off, R_XBRZFactor returns 0 for screens.
+void R_XBRZNoteWorld();
+void R_XBRZNoteScreen();
+
 // The factor that best fills a dstW x dstH window from a srcW x srcH frame.
 // 1 means the window is not big enough for upscaling to buy anything.
 int R_XBRZAutoFactor(int srcW, int srcH, int dstW, int dstH);

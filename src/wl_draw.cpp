@@ -34,6 +34,7 @@
 #include "a_inventory.h"
 #include "thingdef/thingdef.h"
 #include "c7_shade.h"
+#include "r_xbrz.h"
 
 /*
 =============================================================================
@@ -704,7 +705,15 @@ unsigned int CalcRotate (AActor *ob)
 	// bearing comes from the coordinates TransformActor has already worked
 	// out: transy across the view, transx along it, with
 	// viewx = centerx + transy*scale/transx.
-	const double bearing = atan2(-(double)ob->transy, (double)MAX<fixed>(ob->transx, 1));
+	//
+	// transx carries TransformActor's 0x2000 sprite fudge, an eighth of a tile
+	// pulled toward the eye for drawing. It is not where the actor is, and
+	// close up it swings the bearing by several degrees -- enough, for an actor
+	// whose eight-way heading is already near a 22.5-degree boundary, to show
+	// the neighbouring frame: a probe flying at the player looking off to one
+	// side (GitHub #70). The bearing uses the true depth.
+	const double depth = (double)ob->transx + 0x2000;
+	const double bearing = atan2(-(double)ob->transy, MAX(depth, 1.0));
 	viewangle = players[ConsolePlayer].camera->angle +
 		(angle_t)(int32_t)(bearing * (double)ANGLE_180 / M_PI);
 
@@ -1987,6 +1996,8 @@ void R_RenderView()
 
 void    ThreeDRefresh (void)
 {
+	R_XBRZNoteWorld(); // the game, not a screen, for C7FilterScreens (#73)
+
 	// Ensure we have a valid camera
 	if(players[ConsolePlayer].camera == NULL)
 		players[ConsolePlayer].camera = players[ConsolePlayer].mo;

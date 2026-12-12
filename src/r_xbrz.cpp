@@ -64,9 +64,17 @@ int R_XBRZAutoFactor(int srcW, int srcH, int dstW, int dstH)
 	return clamp(factor, 1, XBRZ_MAX_FACTOR);
 }
 
+// Starts as a screen: the first things shown are the sign-on and title pages.
+static bool gWorldOnScreen = false;
+
+void R_XBRZNoteWorld() { gWorldOnScreen = true; }
+void R_XBRZNoteScreen() { gWorldOnScreen = false; }
+
 int R_XBRZFactor(int srcW, int srcH, int dstW, int dstH)
 {
 	if(vid_xbrz <= 0 || srcW <= 0 || srcH <= 0)
+		return 0;
+	if(!c7_filter_screens && !gWorldOnScreen)
 		return 0;
 
 	int factor = vid_xbrz == 1

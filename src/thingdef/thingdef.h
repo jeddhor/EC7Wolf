@@ -287,6 +287,7 @@ class ClassDef
 		const ClassDef			*GetReplacement(bool respectMapinfo=true) const;
 		size_t					GetSize() const { return size; }
 		const Frame				*GetState(unsigned int index) const { return &frameList[index]; }
+		unsigned int			NumStates() const { return frameList.Size(); }
 		static void				LoadActors();
 		// A range test written without taking the address of elements that
 		// may not exist: an actor with no frames has null storage, and both

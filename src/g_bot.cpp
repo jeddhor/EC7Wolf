@@ -1520,6 +1520,37 @@ private:
 	// means one thing. The sign is worth stating twice: a positive controlx
 	// *decreases* the pawn's angle, so turning toward a larger angle is a
 	// negative command.
+	// Whether moving along `heading` from here steps onto a transporter pad:
+	// one of the eight neighbouring cells is a pad and lies within 45 degrees
+	// of it. A crossing lands a body on the centre of the far pad (GitHub
+	// #65), and on MAP57 that pad has the next channel's pad beside it: a bot
+	// that arrived, saw someone and backed off to fight stepped onto that one
+	// and was sent straight back where it came from.
+	static bool PadToward(const BotNav::Graph &graph, const AActor *pawn,
+		angle_t heading)
+	{
+		const fixed half = (fixed)(1<<(TILESHIFT-1));
+		for(int dy = -1;dy <= 1;++dy)
+		{
+			for(int dx = -1;dx <= 1;++dx)
+			{
+				const int x = (int)pawn->tilex + dx;
+				const int y = (int)pawn->tiley + dy;
+				if((dx == 0 && dy == 0) || x < 0 || y < 0)
+					continue;
+				const BotNav::NodeId id = graph.NodeAt((unsigned int)x, (unsigned int)y);
+				if(id == BotNav::NO_NODE || !graph.NodeOf(id).isTransporter)
+					continue;
+				const angle_t want = BotNav::BearingTo(pawn->x, pawn->y,
+					(fixed)(x<<TILESHIFT) + half, (fixed)(y<<TILESHIFT) + half);
+				const int32_t rotate = BotNav::ShortestTurn(heading, want);
+				if((uint32_t)abs(rotate) < (uint32_t)ANGLE_45)
+					return true;
+			}
+		}
+		return false;
+	}
+
 	static uint32_t FaceToward(State &bot, AActor *pawn, fixed tx, fixed ty,
 		Command::Intent &out)
 	{
@@ -2322,6 +2353,21 @@ private:
 				out.forward = 0;
 		}
 
+		// Footwork never steps onto a transporter pad: a fight is not a reason
+		// to leave the room. Positive strafe moves at angle - 90 (wl_agent's
+		// ControlMovement).
+		{
+			const BotNav::Graph &graph = BotNav::Current();
+			if(out.forward > 0 && PadToward(graph, pawn, pawn->angle))
+				out.forward = 0;
+			else if(out.forward < 0 && PadToward(graph, pawn, pawn->angle + ANGLE_180))
+				out.forward = 0;
+			if(out.strafe > 0 && PadToward(graph, pawn, pawn->angle - ANGLE_90))
+				out.strafe = 0;
+			else if(out.strafe < 0 && PadToward(graph, pawn, pawn->angle + ANGLE_90))
+				out.strafe = 0;
+		}
+
 		// Clearing the doorway outranks every preference above it.
 		{
 			const Combat::Footwork step =
@@ -2609,7 +2655,9 @@ private:
 		// Walking off a transporter pad outranks turning to face the route.
 		// See the crossing handler: standing still on a pad is how a bot gets
 		// sent back through it.
-		if(sequence < bot.portClearUntil)
+		// Unless straight ahead is another pad: then the ordinary rule turns
+		// it toward the route first.
+		if(sequence < bot.portClearUntil && !PadToward(graph, pawn, pawn->angle))
 			out.forward = BASEMOVE;
 		else if(off > ANGLE_45)
 			out.forward = 0;			// point at it first

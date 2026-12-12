@@ -116,59 +116,73 @@ tiles
 	// 0x117..0x11e are paired intralevel transporters and 0x11f is the
 	// ordinary floor-completion marker. 0x116 is declared as an ambush
 	// fill-zone below, matching the DOS setup pass.
+	//
+	// A transporter puts the player on the centre of the paired pad, facing
+	// the channel's fixed direction (DS:1656 = east, north, west, south, then
+	// again), whichever side they walked in from (2163:0ae9-0b28; GitHub #65).
+	// arg1 is that facing in 256ths of a turn; arg2 46 = NoFog (2) | Center (4)
+	// | AbsoluteAngle (8) | ToSpot (0x20).
 	trigger 279
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 0;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 280
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 64;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 281
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 128;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 282
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 192;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 283
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 0;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 284
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 64;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 285
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 128;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
 	trigger 286
 	{
 		action = "Teleport_Relative";
-		arg2 = 6;
+		arg1 = 192;
+		arg2 = 46;
 		playercross = true;
 		repeatable = true;
 	}
@@ -2222,7 +2236,7 @@ things
 	{256, C7Rodex, 4, PATHING, 3}
 	{260, C7Tenaj, 4, 0, 3}
 	{264, C7Tenaj, 4, PATHING, 3}
-	{268, C7ExitVortex, 0, 0, 0}
+	{268, C7EndVortex, 0, 0, 0}
 	{270, C7Ttocs, 4, 0, 1}
 	{274, C7Ttocs, 4, PATHING, 1}
 	{278, C7Otrebor, 4, 0, 1}

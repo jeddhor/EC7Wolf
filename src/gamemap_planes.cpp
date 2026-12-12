@@ -949,23 +949,129 @@ void GameMap::ReadMacData()
 // Original Map Errors rule (gamestate.c7MapFixes; GitHub #51). Each fix checks
 // the cells it touches still hold the shipped values, so a map pack that
 // replaces the floor is left alone.
-static void Corridor7FixMapErrors(WORD *tiles, unsigned int width, unsigned int height)
+//
+// Called once per plane as it is read: PLANE is 0 for walls and floor codes,
+// 1 for objects and markers. A fix that needs both planes checks the walls in
+// the plane-0 pass and repeats the check on the marker in the plane-1 pass.
+static bool Corridor7MapFixesApply()
 {
-	if(!IWad::CheckGameFilter("Corridor7") || !gamestate.c7MapFixes ||
-		width != 64 || height != 64)
+	return IWad::CheckGameFilter("Corridor7") && gamestate.c7MapFixes &&
+		levelInfo != NULL;
+}
+
+static void Corridor7FixMapErrors(int plane, WORD *cells, unsigned int width, unsigned int height)
+{
+	if(!Corridor7MapFixesApply() || width != 64 || height != 64)
 		return;
 
-	// Floor 17: the secret pushwall at (13,2), pushed south from the corridor,
-	// slides one tile into (13,3) and stops against a lone wall block at
-	// (13,4) -- filling the only cell that leads on to (12,3) and (14,3), so
-	// the secret cannot be reached, in DOS too. The block becomes floor like
-	// its neighbors, and the wall slides its full two tiles.
-	if(stricmp(levelInfo->MapName, "MAP17") == 0 &&
-		tiles[4*64+13] == 34 && tiles[3*64+13] == 259 &&
-		tiles[4*64+12] == 259 && tiles[4*64+14] == 259)
+	#define C7CELL(x,y) cells[(y)*64+(x)]
+	const char *const mapName = levelInfo->MapName;
+
+	if(plane == 0)
 	{
-		tiles[4*64+13] = 259;
+		WORD *const tiles = cells;
+
+		// Floor 17: the secret pushwall at (13,2), pushed south from the corridor,
+		// slides one tile into (13,3) and stops against a lone wall block at
+		// (13,4) -- filling the only cell that leads on to (12,3) and (14,3), so
+		// the secret cannot be reached, in DOS too. The block becomes floor like
+		// its neighbors, and the wall slides its full two tiles.
+		if(stricmp(mapName, "MAP17") == 0 &&
+			tiles[4*64+13] == 34 && tiles[3*64+13] == 259 &&
+			tiles[4*64+12] == 259 && tiles[4*64+14] == 259)
+		{
+			tiles[4*64+13] = 259;
+		}
+
+		// Floor 19 (GitHub #60): every way back from the perimeter corridor is
+		// a door between two lift panels (wall 28) with an ordinary moving wall
+		// behind it, pushed into the room from the doorway. The south one at
+		// (25,61) has wall 131 where the door belongs, so it is not a way back.
+		// It becomes the door every other floor has there.
+		if(stricmp(mapName, "MAP19") == 0 &&
+			C7CELL(25,61) == 131 && C7CELL(24,61) == 28 && C7CELL(26,61) == 28 &&
+			C7CELL(25,62) == 259 && C7CELL(25,59) == 259 && C7CELL(25,58) == 259)
+		{
+			C7CELL(25,61) = 251;
+		}
+
+		// Floor 21 (#60): one block of orange crates (wall 138) at (48,34) plugs
+		// an alien corridor that runs on either side of it. It is the only wall
+		// on any floor whose object plane holds a floor code (260, the
+		// corridor's own) -- a stray stamp over a floor cell. It becomes that
+		// floor; the plane-1 pass below empties the marker.
+		if(stricmp(mapName, "MAP21") == 0 &&
+			C7CELL(48,34) == 138 && C7CELL(47,34) == 260 && C7CELL(49,34) == 260 &&
+			C7CELL(48,33) == 77 && C7CELL(48,35) == 77)
+		{
+			C7CELL(48,34) = 260;
+		}
+
+		// Floor 27 (#60): the way back from the perimeter at (57,61) has its
+		// moving wall at (57,60), and beyond it a one-tile corridor backed by a
+		// wall. Pushed in from the doorway it slides one tile, plugs that
+		// corridor, and leaves the player in a pocket with no way on, in DOS
+		// too. Without the wall the door opens straight onto the corridor.
+		if(stricmp(mapName, "MAP27") == 0 &&
+			C7CELL(57,60) == 65 && C7CELL(57,61) == 251 &&
+			C7CELL(57,59) == 261 && C7CELL(57,58) == 65)
+		{
+			C7CELL(57,60) = 261;
+		}
 	}
+	else if(plane == 1)
+	{
+		if(stricmp(mapName, "MAP21") == 0 && C7CELL(48,34) == 260)
+			C7CELL(48,34) = 18;
+		if(stricmp(mapName, "MAP27") == 0 && C7CELL(57,60) == 101)
+			C7CELL(57,60) = 18;
+	}
+	#undef C7CELL
+}
+
+// Floor 20 (#60): the room at (58,4)-(59,13), entered from the hall at (54,12)
+// with no door, is laid with floor code 259 -- the code the original's map
+// setup paints grey on the inset map to hide passages -- so the panel shows a
+// room the player is standing in as solid wall, in DOS too. Display only: the
+// room keeps code 259 and with it its sound area.
+static void Corridor7FixMapPanel(GameMap::Plane &mapPlane, const WORD *tiles,
+	unsigned int width, unsigned int height)
+{
+	if(!Corridor7MapFixesApply() || width != 64 || height != 64 ||
+		stricmp(levelInfo->MapName, "MAP20") != 0 || tiles[4*64+58] != 259)
+		return;
+
+	TArray<unsigned int> stack;
+	TArray<bool> seen;
+	seen.Resize(width*height);
+	for(unsigned int i = 0;i < width*height;++i)
+		seen[i] = false;
+	TArray<unsigned int> region;
+	stack.Push(4*64+58);
+	seen[4*64+58] = true;
+	while(stack.Size() > 0)
+	{
+		unsigned int i;
+		stack.Pop(i);
+		region.Push(i);
+		const unsigned int x = i%width, y = i/width;
+		const unsigned int next[4] = { i-1, i+1, i-width, i+width };
+		const bool valid[4] = { x > 0, x+1 < width, y > 0, y+1 < height };
+		for(int d = 0;d < 4;++d)
+		{
+			if(valid[d] && !seen[next[d]] && tiles[next[d]] == 259)
+			{
+				seen[next[d]] = true;
+				stack.Push(next[d]);
+			}
+		}
+	}
+	// The shipped room is 25 cells and walled off from the perimeter. A map
+	// pack's room of another shape is not the one this fix is about.
+	if(region.Size() != 25)
+		return;
+	for(unsigned int i = 0;i < region.Size();++i)
+		mapPlane.map[region[i]].corridor7MapSolidFloor = false;
 }
 
 void GameMap::ReadPlanesData()
@@ -1060,7 +1166,7 @@ void GameMap::ReadPlanesData()
 				xlat.GetZonePalette(zonePalette);
 				for(unsigned int i = 0;i < size;++i)
 					oldplane[i] = LittleShort(oldplane[i]);
-				Corridor7FixMapErrors(oldplane.Get(), header.width, header.height);
+				Corridor7FixMapErrors(0, oldplane.Get(), header.width, header.height);
 
 				// Corridor 7-style maps encode a door's color but not its axis.
 				// Create stable per-axis palette entries before MapSpot pointers
@@ -1187,6 +1293,8 @@ void GameMap::ReadPlanesData()
 					else
 						mapPlane.map[i].zone = NULL;
 				}
+
+				Corridor7FixMapPanel(mapPlane, oldplane.Get(), header.width, header.height);
 
 				// Get a sound zone for modzones that aren't valid sound zones.
 				for(unsigned int i = 0;i < fillSpots.Size();++i)
@@ -1319,10 +1427,15 @@ void GameMap::ReadPlanesData()
 
 				TArray<HolowallProducer> holowallThings;
 
+				// The whole plane is put in host order first so that map fixes
+				// can read and change cells ahead of the one being translated.
+				for(unsigned int j = 0;j < size;++j)
+					oldplane[j] = LittleShort(oldplane[j]);
+				Corridor7FixMapErrors(1, oldplane.Get(), header.width, header.height);
+
 				unsigned int i = 0;
 				for(;i < size;++i)
 				{
-					oldplane[i] = LittleShort(oldplane[i]);
 
 					// Marker 107 is the final, permanently-open frame of Corridor 7's
 					// four-frame animated wall doors. Keep the surrounding frame visible

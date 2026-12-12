@@ -135,6 +135,13 @@ FArchive &operator<< (FArchive &arc, const Frame *&frame)
 		{
 			arc << frameIndex;
 
+			// A save names a frame by its index in the class that owns it, so
+			// a release that removes a frame moves every one after it. Keeping
+			// frame lists stable is the rule (see C7Solrac's Pain); this stops
+			// a broken save at the door instead of reading past the list.
+			if(frameIndex >= cls->NumStates())
+				I_Error("This save was made by an incompatible version: frame %u of %s no longer exists.",
+					frameIndex, cls->GetName().GetChars());
 			frame = cls->GetState(frameIndex);
 		}
 		else

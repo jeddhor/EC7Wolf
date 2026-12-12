@@ -466,7 +466,7 @@ actor C7PlasmaBolt
 			C706 A 2 bright
 			loop
 		Death:
-			C707 A 4 bright A_Explode(random(25, 280), 64, 1, true)
+			C707 A 4 bright A_C7PlasmaSplash
 			C708 A 4 bright
 			C709 A 4 bright
 			stop

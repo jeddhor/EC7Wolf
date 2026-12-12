@@ -232,7 +232,12 @@ dual blaster two. Alien gunfire is Wolf3D's `T_Shoot` -- 0-63 beside the
 player, 0-31 at two or three tiles, 0-15 beyond, with classes 8 and up shooting
 as if a third closer -- and every alien's attack sequence follows its released
 state chain, shot for shot. Nerraw and Eniram shoot, and the Semaj bites, on
-every frame drawn in their attack pose, five times at the period-correct rate. Alien
+every frame drawn in their attack pose, five times at the period-correct rate.
+The plasma rifle's bolt goes off for 25-280, halved for every tile of Manhattan
+distance, over the original's 4x4 tiles -- two west and north of the impact,
+one east and south -- and never hurts the player who fired it (2f28:266f). The
+port's blast reached one tile, at two thirds of the roll next to the impact,
+and hit the shooter as hard as anything else (GitHub #71). Alien
 charge refills by two per frame, not per tic. Before, the guns did four times
 the original's damage and the aliens about a fifth of it. Evidence and
 measurements are in
@@ -242,6 +247,57 @@ following frame appears, never on the tic an alien decides to attack; and an
 alien's rotation frame follows the line from the eye to it, not the view
 direction, at any aspect ratio. See
 [github-issue-verification-2026-11-16.md](github-issue-verification-2026-11-16.md).
+
+### How aliens notice the player
+
+No alien notices the player from a sound area that is not joined to the
+player's -- not by sight, and not even at point-blank range. SightPlayer and
+CheckSight in CORR7CD.EXE both test the area first; the port tested it only for
+hearing, so on secret floor 2 (MAP42) the Bandors watched the player through
+the boundary of the laser maze and all came for the elevator (GitHub #68).
+The same rule keeps the two Otrebor in their pocket on floor 32 (#64).
+
+Once an alien has noticed the player it waits out its reaction delay, plays its
+sighting sound, and only then starts its chase (GitHub #69). The delays are the
+original's: 1 + `US_RndT`/6 frames for most aliens, /4 for the Ailoprobe, /8
+for the Eitak, a flat 2 for the Animated Probe and 1 for Semaj and the bosses.
+Tenaj, Nerraw and Eitak (sample 54), Otrebor, Solrac, the Eniram Boss, the
+Mechanoid and Tymok had no sighting sound, so the first thing the player heard
+was the shot. An alien called in by an Ailoprobe, an Eitak or a dying Bandor
+waits out its own delay too, and the call does not cross into an area the
+caller's is not joined to; it used to make a whole group open fire at once.
+
+Most aliens' chance to fire falls with distance, as Wolf3D's T_Chase has it.
+Tenaj, Rodex, Solrac, the Mechanoid and Tebazile used to fire at a flat rate
+from any range: at six tiles, about six times the original rate.
+The Eniram Boss and Tymok do fire at a flat rate, as in the original, but at 8
+in 256 a tic, half what Tymok had, and both back away from a close player.
+
+Solrac, the Eniram Boss, the Mechanoid, Tymok and Tebazile take no pain
+(DamageActor gives classes 19-29 none; Tebazile changes form instead). Solrac
+had a pain frame, and every hit cancelled his wind-up, so steady fire held him
+in place (GitHub #62).
+
+Semaj bites only from beside the player, and once the bite has started it
+cannot miss: 0-15 on each of the five frames of the bite, with no range test
+(185b0). It used to start biting from across the room and miss every time
+(GitHub #63).
+
+The Bandor's disguise keeps its four-tile sight range, a port decision; its
+hearing is the original's, so a gunshot or a laser zap in a joined area
+unfolds every Bandor in it.
+
+### The vortex
+
+The vortex on floors 30 and 40 is an object in the original, not a pickup:
+shootable, counted among the floor's aliens, with 1500 to 10000 hit points by
+rank. Walking into it while it lives ends the floor (on floor 40, the game).
+Destroying it ends the game on either floor, with the full ending -- 5000
+points, its death frames, then SEQFOUR, the reports and the high scores --
+because C745's think sets the victory with no floor check. The port made it a
+pickup, which could not be shot (GitHub #61). A game saved on floor 30 or 40
+by an earlier beta loads with the old, unshootable vortex; the floor played
+afresh has the new one.
 
 ### The Intruder Alert
 
@@ -313,6 +369,14 @@ enlarges past the window, and choosing one at Native also lowers Render
 Resolution to match (1/2 to 1/6), which is what makes it do anything. Until
 GitHub #30 a fixed factor at Native enlarged every frame past the window and
 shrank it back, which cost enough per frame to look like a frozen picture.
+
+**Advanced Graphics → Menus & Screens** decides where both of them apply
+(GitHub #73). *Filtered*, the default, is how it has always been. *Sharp* keeps
+the title and credits, the menus, the loading, intermission, status and score
+pages and the cinematics at their original pixels: xBRZ is skipped for those
+frames, and the pack's pictures (which include the status bar art) go back to
+the original while its walls and sprites stay upscaled. The game itself is
+filtered either way. The config key is `C7FilterScreens`.
 
 **Choosing a model matters more than anything else here**, and no single choice
 is right for the whole game. Measured on Corridor 7's own art:
@@ -518,8 +582,8 @@ Append an output directory and `--all` to load-check every map in the archive.
   from the original archive.
 - Released per-rank enemy health tables and executable-derived object/state
   mappings for the complete CD bestiary. Unique behavior includes local
-  Alioprobe/Eitak alerts, vulnerable Bandor camouflage morphs, retreating
-  Rodex/Tenaj, the melee-only Semaj, the Mechanoid's four-round volleys and
+  Alioprobe/Eitak alerts, vulnerable Bandor camouflage morphs, the Eniram
+  Boss and Tymok backing away from a close player, the melee-only Semaj, the Mechanoid's four-round volleys and
   footsteps (sample 2, heard only where the player's sound area is joined to
   its own, GitHub #33), permanently visible C653-C664 Eniram Boss versus cloaking
   C665-C689 ordinary Eniram, fast-dodging Tymok, Solrac's six-round volleys,
@@ -529,6 +593,11 @@ Append an output directory and `--all` to load-check every map in the archive.
   marker-104 glass and closed force fields (GitHub #31). Active alien-world
   enemies can cross paired transporters. Audible projectiles, alien energy regeneration/capacity,
   persistent mines, and the level-30/40 exit-vortex behavior are retained.
+  A transporter puts the player on the centre of the paired pad, facing that
+  channel's fixed direction, and plays sample 13; it used to keep the player's
+  offset from the pad they walked into, which landed them beside the far pad on
+  the side they came from -- inside a wall for 56 of the game's pad entries
+  (GitHub #65).
 - Stateful access/alarm computers, health and ammunition dispensers, the
   single-use visor battery station (wall 93 becomes 94, adding 100 charge),
   the med bay whose blast shield sounds as it opens and whose medic pack
@@ -557,7 +626,10 @@ Append an output directory and `--all` to load-check every map in the archive.
   released game, the statics are drawn only under the infrared visor, and
   they never block movement; walking through the hidden beams deals the
   10-point damage through the standard rank/armor path roughly once per
-  second while the player stays in the beam. That includes standing still in
+  second while the player stays in the beam. The beam is the tile, not the
+  sprite: the zap comes when the player's own tile holds one, and every zap is
+  as loud as a gunshot (`mov [b3d7],1`), so it brings every alien in an area
+  joined to the player's (GitHub #68). That includes standing still in
   one: the barrier is a volume, not a wall to lean on, so contact is retested
   every tic from the player's own Tick rather than only from TryMove — which
   is reached from Thrust and therefore only runs while an input is moving the
@@ -745,9 +817,23 @@ raises a capacity below 100 (GitHub #40).
 
 Options > Gameplay > Original Map Errors selects Classic or Fixed, under the
 same rules. Classic plays the shipped maps as they are. Fixed corrects known
-errors in them; so far one: on floor 17 a lone wall block stops the secret
-pushwall at (13,2) a tile short, where it plugs the way to the secret, in DOS
-too (GitHub #51).
+errors in them, each of which is the same in DOS:
+
+* floor 17: a lone wall block stops the secret pushwall at (13,2) a tile short,
+  where it plugs the way to the secret (GitHub #51);
+* floor 19: the perimeter exit at (25,61) is a wall (131) where every other
+  floor has a door between the two lift panels (GitHub #60);
+* floor 21: one orange crate (138) stands in the corridor at (48,34), the only
+  wall in the game with a floor code under it (#60);
+* floor 27: the perimeter exit's pushwall at (57,60) can only be pushed from the
+  door side, which cannot be reached, and pushed from there it would block the
+  corridor; Fixed makes it floor (#60);
+* floor 20: the room at (58-59,4-13) is drawn grey on the inset map, because
+  its floor uses the hidden-area code 259 the map setup greys; Fixed draws its
+  25 cells as floor. Display only (#60).
+
+Floor 30's perimeter cannot be reached in DOS either, and holds nothing; that is
+the map, not an error. Fixed changes nothing until a new game starts.
 
 A health chamber needs only its use panel (wall 35): CORR7CD.EXE registers
 every such panel as a chamber when a floor loads, and closes an aperture door
@@ -755,6 +841,13 @@ only if one is there. Floor 16's corridor panels have none; the port used to
 require one, and they did nothing (GitHub #53). A doorless chamber keeps its
 reservoir on the panel's cell, turns the player away from the panel and heals
 at once.
+
+A force field will not switch back on while any part of a player or an alien is
+in its doorway -- the body, not just its centre. The original refuses only for
+aliens and objects, but its player moved a whole frame at a time and nearly
+always stepped clear of a field closing on their shoulder; the port moves one
+tic at a time, so the field sealed them in place until they opened it again
+(GitHub #66).
 
 A force-field door's state is its plane-1 marker, 106 while the barrier is up
 and 107 once the aperture is open, and shots and sight pass only 107. Saves now
@@ -831,6 +924,12 @@ charge built up above 100 survives a new floor (216b4) and a new alien weapon.
 The port used to cut charge to capacity every tic, which emptied it at every
 elevator (GitHub #55). An Alien Charge Pack
 adds 100 capacity, up to 999, and is left lying at 999 (140f6) (GitHub #34).
+It never adds charge. Capacity is not on the HUD, and the charge gauge stops
+at 100, so a pack picked up with charge above 100 shows nothing, and one picked
+up below it fills the gauge to exactly 100 -- both as in DOS. An alien weapon
+needs capacity as well as charge: one whose capacity is spent cannot be fired or
+selected, whatever charge is left (2163:1a30). The port used to let it fire on
+an empty capacity, which is how a capacity of zero went unnoticed (GitHub #67).
 Each pack is used up as it is taken. Like every CustomInventory item without a
 Use state, it goes away once its Pickup state succeeds, as in ZDoom; ECWolf
 used to keep it in the inventory, which made every later pack a refused

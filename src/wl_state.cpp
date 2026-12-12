@@ -55,6 +55,7 @@ bool TryWalk (AActor *ob);
 bool MoveObj (AActor *ob, int32_t move);
 
 static void FirstSighting (AActor *ob, const Frame *state);
+static void StartReactionDelay (AActor *ob);
 
 /*
 =============================================================================
@@ -1096,6 +1097,21 @@ static bool CheckSightTo (AActor *ob, AActor *target, double minseedist, double 
 	if (hearing && !(ob->flags & FL_AMBUSH) && HearsNoise(ob, target, maxheardist))
 		return true;
 
+	// Corridor 7 lets no alien notice the player from a sound area that is not
+	// joined to the player's -- not by sight, and not even at point-blank range:
+	// SightPlayer (CORR7CD.EXE 1374b) and CheckSight (13072) both test the
+	// area first. Upstream gated only hearing, so aliens across a closed door
+	// or a sealed boundary saw the player through it -- on secret floor 2 (the
+	// laser maze) that woke the whole Bandor room the moment the player
+	// stepped out of the elevator (GitHub #68). Players and bots are left as
+	// they were: this is the aliens' rule.
+	// An actor that has never stood in a sound area (placed on a door, say) has
+	// no area to compare and is left to the tests below.
+	if (!ob->player && IWad::CheckGameFilter("Corridor7") &&
+		ob->GetZone() && target->GetZone() &&
+		!map->CheckLink(ob->GetZone(), target->GetZone(), true))
+		return false;
+
 	if (minseedist > 0.00001 &&
 		distance < minseedist)
 		return false;
@@ -1198,7 +1214,16 @@ void P_AlertCorridor7MonstersNear(AActor *source, AActor *target, fixed radius)
 		return;
 
 	// Ailoprobes, Eitaks, and a discovered Bandor alert the nearby group, not
-	// the entire floor. Requiring a clear trace keeps sealed rooms dormant.
+	// the entire floor. Requiring a clear trace keeps sealed rooms dormant, and
+	// so does requiring the two to share a sound area: the original lets
+	// nothing notice the player from an area that is not joined to theirs, so
+	// an alarm must not carry across one either (GitHub #68).
+	//
+	// An alerted alien is told where the player is, not made to fire: it starts
+	// the same reaction delay as one that saw the player itself, and its
+	// FirstSighting -- sound, then chase -- comes when that runs out. Going
+	// straight to FirstSighting skipped the delay for a whole group at once
+	// (GitHub #69).
 	for(AActor::Iterator iterator = AActor::GetIterator();iterator.Next();)
 	{
 		AActor *actor = iterator.Item();
@@ -1206,13 +1231,18 @@ void P_AlertCorridor7MonstersNear(AActor *source, AActor *target, fixed radius)
 			!(actor->flags & FL_ISMONSTER) || !(actor->flags & FL_SHOOTABLE) ||
 			!actor->SeeState || (actor->flags & FL_ATTACKMODE) ||
 			MAX(abs(actor->x-source->x), abs(actor->y-source->y)) > radius ||
+			!map->CheckLink(source->GetZone(), actor->GetZone(), true) ||
 			!CheckLine(source, actor))
 		{
 			continue;
 		}
+		// Already counting down from its own sighting or an earlier alarm.
+		if(actor->sighttime != actor->GetDefault()->sighttime ||
+			(actor->flags & FL_C7NOISEWAKE))
+			continue;
 		actor->target = target;
 		actor->flags &= ~FL_AMBUSH;
-		FirstSighting(actor, actor->SeeState);
+		StartReactionDelay(actor);
 	}
 }
 
@@ -1233,6 +1263,18 @@ void P_AlertCorridor7MonstersNear(AActor *source, AActor *target, fixed radius)
 */
 
 static FRandom pr_sight("SightPlayer");
+
+// Starts SightPlayer's reaction delay: the actor has noticed a player and will
+// react (FirstSighting) once sightrandom and then sighttime have counted down.
+static void StartReactionDelay (AActor *ob)
+{
+	ob->flags &= ~FL_C7NOISEWAKE;
+	ob->sighttime = ob->GetDefault()->sighttime;
+	--ob->sighttime; // We need to somehow mark we started.
+	ob->sightrandom = 1; // Account for tic.
+	if(ob->GetDefault()->sightrandom)
+		ob->sightrandom += pr_sight()/ob->GetDefault()->sightrandom;
+}
 static FRandom pr_c7ambush("C7AmbushNoise");
 
 // An ambush alien hearing noise, Corridor 7's way (CORR7CD.EXE 13760). Ambush
@@ -1322,11 +1364,7 @@ bool SightPlayer (AActor *ob, double minseedist, double maxseedist, double maxhe
 			ob->flags &= ~(FL_AMBUSH|FL_C7NOISEWAKE);
 
 			// Seen: the ordinary reaction delay, whatever the noise began.
-			ob->sighttime = ob->GetDefault()->sighttime;
-			--ob->sighttime; // We need to somehow mark we started.
-			ob->sightrandom = 1; // Account for tic.
-			if(ob->GetDefault()->sightrandom)
-				ob->sightrandom += pr_sight()/ob->GetDefault()->sightrandom;
+			StartReactionDelay(ob);
 		}
 		return false;
 	}

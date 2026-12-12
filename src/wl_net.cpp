@@ -98,7 +98,13 @@
 // doorless health chambers (#53).
 // Protocol 18 requires charge left above capacity (GitHub #55) and the
 // original's three-pass mine blast that hits its trigger again (#56).
-#define NET_PROTOCOL_VERSION 18
+// Protocol 19 requires the floor 19/21/27 map fixes (GitHub #60), a shootable
+// vortex (#61), bosses without pain (#62), Semaj's bite (#63), transporters
+// that land on the pad (#65), force fields that will not close on a body
+// (#66), alien weapons that need capacity (#67), sight gated by sound area and
+// laser zaps that make noise (#68), and the original's fire chances, sighting
+// sounds and reaction delays (#69).
+#define NET_PROTOCOL_VERSION 19
 // Present in the first datagram of every connection. A request used to be one
 // lone zero byte, so any stray packet arriving on the port was a new player.
 static const BYTE NetMagic[3] = { 'E', '7', 'N' };

@@ -113,6 +113,11 @@ namespace C7Upscale
 	// it takes effect on the next frame.
 	bool Enabled();
 	void SetEnabled(bool enabled);
+
+	// c7_filter_screens was changed: with it off the pack's pictures (title,
+	// menu, score and status bar art) go back to the original while walls and
+	// sprites keep the upscaled copy (GitHub #73).
+	void ScreensSettingChanged();
 }
 
 #endif

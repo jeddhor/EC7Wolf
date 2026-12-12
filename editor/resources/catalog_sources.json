@@ -135,16 +135,16 @@
       "name": "Eniram Boss",
       "subcategory": "boss"
     },
-    "C7ExitVortex": {
+    "C7EndVortex": {
       "aliases": [
         "exit",
         "end",
         "vortex"
       ],
-      "description": "Completes the floor.",
+      "description": "Completes the floor when walked into; destroying it ends the game.",
       "evidence": "",
       "name": "Exit Vortex",
-      "subcategory": "pickup"
+      "subcategory": "boss"
     },
     "C7FloorPlan": {
       "aliases": [

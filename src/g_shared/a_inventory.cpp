@@ -706,6 +706,25 @@ void AWeapon::AttachToOwner(AActor *owner)
 		StatusBar->WeaponGrin();
 }
 
+// Corridor 7's alien weapons spend capacity as well as charge, and the
+// original will neither fire nor select one whose capacity is used up, however
+// much charge is left (CORR7CD.EXE 2163:1a30, called from the fire paths at
+// 1550a/15534/15659 and the select paths at 13a04/15447/1549f). Without this a
+// player kept firing on an empty capacity, and a charge pack then appeared to
+// do nothing -- it was refilling a capacity the HUD never shows (GitHub #67).
+static bool C7AlienCapacityAllows(AWeapon *weapon)
+{
+	AAmmo *charge = weapon->ammo[AWeapon::PrimaryFire];
+	if(charge == NULL || weapon->owner == NULL)
+		return true;
+	const ClassDef *energy = ClassDef::FindClass("C7Energy");
+	if(energy == NULL || !charge->IsA(energy))
+		return true;
+	const AInventory *capacity = weapon->owner->FindInventory(
+		ClassDef::FindClass("C7EnergyCapacity"));
+	return capacity == NULL || capacity->amount > 0;
+}
+
 bool AWeapon::CheckAmmo(AWeapon::FireMode fireMode, bool autoSwitch, bool requireAmmo)
 {
 	const unsigned int amount1 = ammo[PrimaryFire] != NULL ? ammo[PrimaryFire]->amount : 0;
@@ -714,7 +733,7 @@ bool AWeapon::CheckAmmo(AWeapon::FireMode fireMode, bool autoSwitch, bool requir
 	switch(fireMode)
 	{
 		case PrimaryFire:
-			if(amount1 >= ammouse[PrimaryFire])
+			if(amount1 >= ammouse[PrimaryFire] && C7AlienCapacityAllows(this))
 				return true;
 			break;
 		case AltFire:

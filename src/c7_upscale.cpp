@@ -63,7 +63,22 @@ namespace
 		FTextureID	id;
 		FTexture	*original;
 		FTexture	*upscaled;
+		// Whether the upscaled copy is the one installed right now. Kept per
+		// texture because the pack is not all-or-nothing on screen: with the
+		// menus and screens kept sharp (GitHub #73) the pictures go back to
+		// their original art while walls and sprites keep the upscaled copy.
+		bool		installed;
 	};
+
+	// Walls, flats and sprites are the 3D view. Everything else the pack carries
+	// is a picture -- title and score pages, menu art, the status bar -- and
+	// follows the "menus and screens" setting.
+	bool IsWorldArt(const FTexture *tex)
+	{
+		return tex->UseType == FTexture::TEX_Wall ||
+			tex->UseType == FTexture::TEX_Flat ||
+			tex->UseType == FTexture::TEX_Sprite;
+	}
 
 	FString		gPackPath;
 	int			gWadnum = -1;
@@ -267,26 +282,31 @@ bool OwnsWad(int wadnum)
 
 void NoteSwap(FTextureID id, FTexture *original, FTexture *upscaled)
 {
-	Swap swap = { id, original, upscaled };
+	// Installed: the texture manager has just put the upscaled copy in place.
+	Swap swap = { id, original, upscaled, true };
 	gSwaps.Push(swap);
 }
 
-void SetEnabled(bool enabled)
+// Installs, texture by texture, the copy the current settings ask for.
+static void Install(bool enabled)
 {
-	if(!gValid)
-		enabled = false;
-	if(enabled == gApplied)
-		return;
-
+	unsigned int changed = 0, upscaled = 0;
 	for(unsigned int i = 0;i < gSwaps.Size();++i)
 	{
+		Swap &swap = gSwaps[i];
+		const bool want = enabled && (c7_filter_screens || IsWorldArt(swap.original));
+		if(want)
+			++upscaled;
+		if(want == swap.installed)
+			continue;
 		// free=false, so this is a swap rather than a replacement: the texture
 		// being displaced keeps its pixels and gets its id back on the way in.
-		TexMan.ReplaceTexture(gSwaps[i].id,
-			enabled ? gSwaps[i].upscaled : gSwaps[i].original, false);
+		TexMan.ReplaceTexture(swap.id, want ? swap.upscaled : swap.original, false);
+		swap.installed = want;
+		++changed;
 	}
-	gApplied = enabled;
-	vid_upscaled_assets = enabled;
+	if(changed == 0)
+		return;
 
 	// Everything downstream that holds pixels rather than texture ids is now
 	// looking at art that is no longer installed.
@@ -301,9 +321,22 @@ void SetEnabled(bool enabled)
 #endif
 	Menu::forgetCachedArt();
 
-	if(gSwaps.Size() > 0)
-		Printf("Upscale: %s art for %u textures.\n",
-			enabled ? "upscaled" : "original", gSwaps.Size());
+	Printf("Upscale: upscaled art for %u of %u textures.\n", upscaled, gSwaps.Size());
+}
+
+void SetEnabled(bool enabled)
+{
+	if(!gValid)
+		return;
+	gApplied = enabled;
+	vid_upscaled_assets = enabled;
+	Install(enabled);
+}
+
+void ScreensSettingChanged()
+{
+	if(gValid)
+		Install(gApplied);
 }
 
 void ApplyPreference()

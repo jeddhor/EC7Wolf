@@ -164,16 +164,33 @@ static void CloseWallCell(MapSpot spot)
 // step into it, so re-arming a force-field barrier here would seal them inside.
 // The pushwall thinker's CheckSpotFree cannot be reused: it rejects any cell that
 // still has a tile, and a force-field door keeps its tile for masked rendering.
+//
+// "In this cell" means any part of the body, not the centre: collision tests
+// the whole box, so a player whose centre had just crossed into the next tile
+// but whose shoulder was still in the doorway was sealed in by a field that
+// thought the cell was empty, and could not move until they opened it again
+// (GitHub #66). It is the ordinary door's margin rule, on both axes. The
+// original checks only for aliens and objects here, but its player moved a
+// whole frame at a time and usually stepped clear; one tic at a time cannot.
 static bool WallCellOccupied(MapSpot spot)
 {
 	const int cx = spot->GetX();
 	const int cy = spot->GetY();
+	const fixed centreX = (cx<<FRACBITS) + FRACUNIT/2;
+	const fixed centreY = (cy<<FRACBITS) + FRACUNIT/2;
 	for(AActor::Iterator iter = AActor::GetIterator();iter.Next();)
 	{
 		AActor *actor = iter;
 		if(!(actor->flags & FL_ISMONSTER) && !actor->player)
 			continue;
+		// A body is not an obstacle (the original clears a dead alien from
+		// actorat); a corpse in the doorway must not hold the field open.
+		if(actor->health <= 0)
+			continue;
 		if(actor->tilex == cx && actor->tiley == cy)
+			return true;
+		if(abs(actor->x - centreX) < FRACUNIT/2 + actor->radius &&
+			abs(actor->y - centreY) < FRACUNIT/2 + actor->radius)
 			return true;
 		// Mid-step: dirdeltax/y[nodir] is 0, so a stationary actor just retests
 		// its own tile here.
@@ -1716,6 +1733,13 @@ FUNC(Teleport_Relative)
 		TELEPORT_Center = 4, // Center onto destination tile
 		TELEPORT_AbsoluteAngle = 8, // Set absolute angle instead of relative
 		TELEPORT_ActivationAngle = 0x10, // Face the activation point (typically used with AbsoluteAngle)
+		// Land on the centre of the destination tile, wherever the activator
+		// was relative to the source. Corridor 7's transporters work this way
+		// (CORR7CD.EXE 2163:0ae9): a crossing trigger fires on the step before
+		// the player is inside the pad, so a relative offset lands them beside
+		// the far pad, on the side they came in from -- inside a wall, for 56
+		// of the game's pad entries (GitHub #65).
+		TELEPORT_ToSpot = 0x20,
 	};
 
 	if(!spot)
@@ -1740,12 +1764,20 @@ FUNC(Teleport_Relative)
 		return 0;
 	dest = dests[pr_teleport(dests.Size())];
 
+	const bool corridor7 = IWad::CheckGameFilter("Corridor7");
 	if(!(args[2] & TELEPORT_NoStop))
-		activator->sighttime = 35; // Halt for half second
+		// Halt for half second -- 30 tics in Corridor 7 (ControlMovement's
+		// countdown at 2163:01e4).
+		activator->sighttime = corridor7 ? 30 : 35;
 
 	fixed x = activator->x + ((dest->GetX() - spot->GetX())<<FRACBITS);
 	fixed y = activator->y + ((dest->GetY() - spot->GetY())<<FRACBITS);
-	if((args[2] & TELEPORT_Center))
+	if((args[2] & TELEPORT_ToSpot))
+	{
+		x = dest->GetX()<<FRACBITS;
+		y = dest->GetY()<<FRACBITS;
+	}
+	if((args[2] & (TELEPORT_Center|TELEPORT_ToSpot)))
 	{
 		x = (x&0xFFFF0000)|0x8000;
 		y = (y&0xFFFF0000)|0x8000;
@@ -1763,5 +1795,8 @@ FUNC(Teleport_Relative)
 	}
 
 	activator->Teleport(x, y, angle, !!(args[2] & TELEPORT_NoFog));
+	// The transporter's own sound, sample 13, after the move (2163:0b95).
+	if(corridor7 && (args[2] & TELEPORT_NoFog))
+		PlaySoundLocActor("c7/electric/damage", activator);
 	return 1;
 }

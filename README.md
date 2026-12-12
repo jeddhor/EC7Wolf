@@ -1099,7 +1099,7 @@ it. On Windows it also appears in *Settings → Apps* like any other program.
 | No cinematics | your source is a folder rather than the disc — the FLIC files exist only on the CD |
 | *"missing SDL2.dll"* on Windows | the DLLs did not travel with the binary; use an installer-made folder or copy them alongside |
 | `GLIBC_2.xx not found` on Linux | the binary was built on a newer distribution than yours; use route 6 |
-| The game looks blurry or too smooth | the upscaled asset pack and xBRZ filtering are on; *Options → Video* |
+| The game looks blurry or too smooth | the upscaled asset pack and xBRZ filtering are on; *Options → Video*. *Advanced Graphics → Menus & Screens → Sharp* keeps only the menus and full-screen pages sharp |
 | It says it is using the software renderer | no GL 3.3 context, or the build had no libepoxy |
 
 Every install writes `ec7wolf-install.log` beside the install folder, whatever

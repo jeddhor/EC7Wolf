@@ -489,8 +489,9 @@ PREFABS: tuple[Prefab, ...] = (
     Prefab(
         key="prefab.exit.vortex",
         name="Exit vortex",
-        description="Completes the floor when the player walks into it. The two boss "
-                    "floors finish this way instead of by elevator.",
+        description="Completes the floor when the player walks into it; destroying "
+                    "it ends the game. The two boss floors finish this way instead "
+                    "of by elevator.",
         category="specials",
         writes=(Write(1, 0, 0, 268),),
         preconditions=(
@@ -498,7 +499,7 @@ PREFABS: tuple[Prefab, ...] = (
             Precondition(0, 0, "empty", "nothing else on the cell"),
         ),
         erase_to=(Write(1, 0, 0, EMPTY_OBJECT),),
-        evidence="xlat/corridor7.txt things 268, C7ExitVortex",
+        evidence="xlat/corridor7.txt things 268, C7EndVortex",
     ),
 )
 
